@@ -1,1 +1,703 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mastermind</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e1a;--surf:#16162a;--surf2:#1e1e36;--border:#2a2a4a;
+  --text:#e8e0ff;--muted:#7070a0;--gold:#c8a84b;--gold2:#f0c060;
+  --red:#e74c3c;--green:#2ecc71;--blue:#3498db;
+  --c1:#e74c3c;--c2:#e67e22;--c3:#f1c40f;--c4:#2ecc71;--c5:#3498db;--c6:#9b59b6;
+  --empty:#2a2a4a;--black-peg:#1a1a1a;--white-peg:#e8e0ff;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;}
+
+/* LOBBY */
+#lobby{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:400px;}
+.logo{text-align:center;}
+.logo h1{font-size:2.2rem;font-weight:300;letter-spacing:8px;color:var(--gold);text-transform:uppercase;}
+.logo p{font-size:.72rem;letter-spacing:3px;color:var(--muted);margin-top:5px;text-transform:uppercase;}
+.panel{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;}
+.panel h2{font-size:.68rem;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;}
+input,select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.95rem;outline:none;margin-bottom:14px;transition:border-color .15s;-webkit-appearance:none;}
+input:focus,select:focus{border-color:var(--gold);}
+.btn{width:100%;padding:12px;border-radius:9px;border:none;cursor:pointer;font-size:.95rem;font-weight:600;letter-spacing:.5px;transition:all .15s;}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1000;}
+.btn-gold:hover{filter:brightness(1.1);}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-ghost:hover{border-color:var(--text);color:var(--text);}
+.btn:active{transform:scale(.98);}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.75rem;}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--border);}
+.code-box{background:var(--bg);border:1px dashed var(--gold);border-radius:9px;padding:14px;text-align:center;cursor:pointer;}
+.code-box .code{font-size:2.4rem;letter-spacing:10px;color:var(--gold);font-weight:700;font-family:monospace;}
+.code-box small{display:block;font-size:.7rem;color:var(--muted);margin-top:4px;}
+.pulse-row{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.82rem;margin-top:10px;}
+.dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:pu 1.2s infinite;}
+@keyframes pu{0%,100%{opacity:1}50%{opacity:.15}}
+
+/* GAME */
+#game{display:none;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:480px;}
+
+/* HEADER */
+.game-header{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:10px 16px;}
+.gh-player{font-size:.85rem;}
+.gh-player .role{font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.gh-player .pname{font-weight:700;color:var(--text);}
+.gh-mid{text-align:center;}
+.gh-mid .round-lbl{font-size:.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.gh-mid .round-val{font-size:1.2rem;font-weight:700;color:var(--gold);}
+.score-row{display:flex;gap:8px;font-size:.75rem;color:var(--muted);}
+.score-item b{color:var(--gold2);}
+
+/* PHASE: CODER */
+#phase-code{display:none;flex-direction:column;align-items:center;gap:14px;width:100%;}
+.phase-title{font-size:.7rem;letter-spacing:3px;text-transform:uppercase;color:var(--muted);text-align:center;}
+.secret-slots{display:flex;gap:10px;justify-content:center;}
+.secret-slot{width:48px;height:48px;border-radius:50%;border:2px dashed var(--border);background:var(--empty);cursor:pointer;transition:all .15s;position:relative;}
+.secret-slot.filled{border-style:solid;}
+.secret-slot:hover{border-color:var(--gold);}
+.color-picker{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.cp-btn{width:42px;height:42px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:all .15s;}
+.cp-btn:hover{transform:scale(1.12);}
+.cp-btn.selected{border-color:white;box-shadow:0 0 0 2px rgba(255,255,255,.4);}
+.btn-confirm{padding:11px 32px;border-radius:10px;border:none;cursor:pointer;background:var(--gold);color:#1a1000;font-size:.95rem;font-weight:700;transition:all .14s;}
+.btn-confirm:hover{filter:brightness(1.1);}
+.btn-confirm:disabled{opacity:.4;cursor:not-allowed;}
+
+/* PHASE: DEVINER */
+#phase-guess{display:none;flex-direction:column;align-items:center;gap:10px;width:100%;}
+
+/* GRILLE */
+.grid{width:100%;display:flex;flex-direction:column;gap:5px;}
+.grid-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;background:var(--surf);border:1px solid var(--border);}
+.grid-row.current-row{border-color:var(--gold);background:var(--surf2);}
+.row-num{font-size:.7rem;color:var(--muted);width:18px;text-align:right;flex-shrink:0;}
+.row-pegs{display:flex;gap:6px;flex:1;justify-content:center;}
+.peg{width:36px;height:36px;border-radius:50%;border:2px solid var(--border);background:var(--empty);flex-shrink:0;}
+.peg.active{cursor:pointer;}
+.peg.active:hover{border-color:var(--gold);}
+.feedback{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:40px;flex-shrink:0;}
+.fb-dot{width:16px;height:16px;border-radius:50%;background:var(--border);}
+.fb-dot.black{background:var(--black-peg);}
+.fb-dot.white{background:var(--white-peg);}
+
+/* ZONE GUESS ACTIVE */
+.guess-controls{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:8px 0;}
+.guess-picker{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.gp-btn{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:all .14s;}
+.gp-btn:hover{transform:scale(1.1);}
+.gp-btn.selected{border-color:white;box-shadow:0 0 0 2px rgba(255,255,255,.4);}
+.guess-slots{display:flex;gap:8px;justify-content:center;}
+.guess-slot{width:40px;height:40px;border-radius:50%;border:2px dashed var(--border);background:var(--empty);cursor:pointer;transition:all .14s;}
+.guess-slot.filled{border-style:solid;}
+.guess-slot:hover{border-color:var(--gold);}
+.btn-submit{padding:10px 28px;border-radius:10px;border:none;cursor:pointer;background:var(--gold);color:#1a1000;font-size:.9rem;font-weight:700;}
+.btn-submit:disabled{opacity:.4;cursor:not-allowed;}
+.btn-clear{padding:10px 16px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.9rem;cursor:pointer;}
+.btn-clear:hover{border-color:var(--text);color:var(--text);}
+.control-row{display:flex;gap:8px;justify-content:center;}
+
+/* SECRET REVEALED */
+.secret-reveal{display:flex;align-items:center;gap:10px;background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:10px 16px;}
+.secret-reveal .sr-label{font-size:.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);}
+.secret-reveal .sr-pegs{display:flex;gap:6px;}
+.secret-reveal .sr-peg{width:32px;height:32px;border-radius:50%;}
+
+/* STATUS */
+.sbar{width:100%;background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:9px 16px;text-align:center;font-size:.83rem;color:var(--muted);}
+.sbar b{color:var(--text);}
+
+/* WAITING SCREEN */
+#phase-wait{display:none;flex-direction:column;align-items:center;gap:14px;text-align:center;}
+#phase-wait .wicon{font-size:3rem;}
+#phase-wait p{color:var(--muted);font-size:.9rem;line-height:1.6;}
+
+/* END MODAL */
+#end-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;align-items:center;justify-content:center;}
+#end-modal.show{display:flex;}
+.end-box{background:var(--surf);border:2px solid var(--gold);border-radius:18px;padding:32px;text-align:center;max-width:360px;width:90%;}
+.end-box .trophy{font-size:4rem;}
+.end-box h2{color:var(--gold);font-size:1.5rem;margin:10px 0 8px;}
+.end-box p{color:var(--muted);margin-bottom:8px;line-height:1.5;}
+.end-scores{display:flex;gap:12px;justify-content:center;margin:12px 0;}
+.es-card{background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 16px;text-align:center;}
+.es-card .esn{font-size:.72rem;color:var(--muted);}
+.es-card .esv{font-size:1.6rem;font-weight:700;color:var(--gold);}
+
+#notif{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--surf);border:1px solid var(--gold);border-radius:8px;padding:8px 20px;color:var(--text);font-size:.88rem;z-index:200;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;}
+#notif.show{opacity:1;}
+.hidden{display:none!important;}
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobby">
+  <div class="logo">
+    <h1>Mastermind</h1>
+    <p>2 joueurs · temps réel</p>
+  </div>
+
+  <div class="panel" id="create-panel">
+    <h2>Créer une partie</h2>
+    <label>Votre pseudo</label>
+    <input id="cname" type="text" value="Joueur 1" maxlength="14"/>
+    <label>Nombre de manches</label>
+    <select id="rounds">
+      <option value="2">2 manches (1 code chacun)</option>
+      <option value="4" selected>4 manches (2 codes chacun)</option>
+      <option value="6">6 manches (3 codes chacun)</option>
+    </select>
+    <button class="btn btn-gold" onclick="createGame()">Créer la partie</button>
+  </div>
+
+  <div class="panel hidden" id="wait-panel">
+    <h2>En attente de l'adversaire</h2>
+    <div class="code-box" onclick="copyCode()">
+      <div class="code" id="code-disp">----</div>
+      <small>Clique pour copier · Partage ce code</small>
+    </div>
+    <div class="pulse-row"><div class="dot-pulse"></div>En attente…</div>
+  </div>
+
+  <div class="or">ou rejoindre</div>
+
+  <div class="panel">
+    <h2>Rejoindre une partie</h2>
+    <label>Votre pseudo</label>
+    <input id="jname" type="text" value="Joueur 2" maxlength="14"/>
+    <label>Code</label>
+    <input id="jcode" type="text" placeholder="ex: AB12" maxlength="4" style="text-transform:uppercase;letter-spacing:6px;font-size:1.3rem;text-align:center;"/>
+    <button class="btn btn-ghost" onclick="joinGame()">Rejoindre →</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game">
+
+  <div class="game-header">
+    <div class="gh-player">
+      <div class="role" id="my-role">Devineur</div>
+      <div class="pname" id="my-name">Vous</div>
+    </div>
+    <div class="gh-mid">
+      <div class="round-lbl">Manche</div>
+      <div class="round-val" id="round-display">1</div>
+      <div class="score-row">
+        <span class="score-item" id="score-me-lbl">Vous: <b id="score-me">0</b></span>
+        <span style="color:var(--border)">·</span>
+        <span class="score-item" id="score-opp-lbl">Eux: <b id="score-opp">0</b></span>
+      </div>
+    </div>
+    <div class="gh-player" style="text-align:right">
+      <div class="role" id="opp-role">Codeur</div>
+      <div class="pname" id="opp-name">Adversaire</div>
+    </div>
+  </div>
+
+  <!-- Phase attente -->
+  <div id="phase-wait">
+    <div class="wicon">⏳</div>
+    <p id="wait-msg">En attente…</p>
+  </div>
+
+  <!-- Phase: poser le code secret -->
+  <div id="phase-code">
+    <div class="phase-title">Choisissez votre code secret (4 couleurs)</div>
+    <div class="secret-slots" id="secret-slots"></div>
+    <div class="color-picker" id="color-picker-code"></div>
+    <button class="btn-confirm" id="btn-confirm-code" onclick="confirmCode()" disabled>Valider le code</button>
+  </div>
+
+  <!-- Phase: deviner -->
+  <div id="phase-guess">
+    <div class="grid" id="grid"></div>
+
+    <div class="guess-controls" id="guess-controls">
+      <div class="guess-picker" id="color-picker-guess"></div>
+      <div class="guess-slots" id="guess-slots"></div>
+      <div class="control-row">
+        <button class="btn-clear" onclick="clearGuess()">↺ Effacer</button>
+        <button class="btn-submit" id="btn-submit" onclick="submitGuess()" disabled>Valider</button>
+      </div>
+    </div>
+
+    <div class="secret-reveal hidden" id="secret-reveal">
+      <span class="sr-label">Code</span>
+      <div class="sr-pegs" id="sr-pegs"></div>
+    </div>
+  </div>
+
+  <div class="sbar" id="sbar">En attente…</div>
+</div>
+
+<!-- FIN -->
+<div id="end-modal">
+  <div class="end-box">
+    <div class="trophy" id="end-trophy">🏆</div>
+    <h2 id="end-title">Partie terminée</h2>
+    <p id="end-msg"></p>
+    <div class="end-scores">
+      <div class="es-card"><div class="esn" id="es1n"></div><div class="esv" id="es1v"></div></div>
+      <div class="es-card"><div class="esn" id="es2n"></div><div class="esv" id="es2v"></div></div>
+    </div>
+    <button class="btn btn-gold" onclick="location.reload()" style="margin-top:8px;">Nouvelle partie</button>
+  </div>
+</div>
+
+<div id="notif"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, update, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const FC={
+  apiKey:"AIzaSyC_UypcHuaGJ2yTYl_bddGm693wx-wxu0s",
+  authDomain:"chess-b218e.firebaseapp.com",
+  databaseURL:"https://chess-b218e-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"chess-b218e",
+  storageBucket:"chess-b218e.firebasestorage.app",
+  messagingSenderId:"910552673613",
+  appId:"1:910552673613:web:8c558e936f07248b6a5b04"
+};
+const db=getDatabase(initializeApp(FC));
+
+// ══════════════════════════════════
+// CONSTANTES
+// ══════════════════════════════════
+const COLORS=['#e74c3c','#e67e22','#f1c40f','#2ecc71','#3498db','#9b59b6'];
+const COLOR_NAMES=['Rouge','Orange','Jaune','Vert','Bleu','Violet'];
+const CODE_LEN=4;
+const MAX_TRIES=10;
+
+// ══════════════════════════════════
+// STATE
+// ══════════════════════════════════
+let myColor=null, myName='', gameId=null, gameRef=null;
+let selectedColor=null;
+let secretSlots=Array(CODE_LEN).fill(null);
+let guessSlots=Array(CODE_LEN).fill(null);
+let activeSlot=null;
+
+// ══════════════════════════════════
+// FIREBASE
+// ══════════════════════════════════
+function genCode(){
+  const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s='';for(let i=0;i<4;i++)s+=c[Math.floor(Math.random()*c.length)];return s;
+}
+
+window.createGame=async function(){
+  myName=document.getElementById('cname').value.trim()||'Joueur 1';
+  myColor='p1';
+  gameId=genCode();
+  gameRef=ref(db,'mastermind/'+gameId);
+  const totalRounds=parseInt(document.getElementById('rounds').value)||4;
+  await set(gameRef,{
+    p1:myName, p2:null,
+    totalRounds,
+    status:'waiting',
+    state:null
+  });
+  document.getElementById('code-disp').textContent=gameId;
+  document.getElementById('create-panel').classList.add('hidden');
+  document.getElementById('wait-panel').classList.remove('hidden');
+  listenGame();
+  ntf('Code: '+gameId);
+};
+
+window.joinGame=async function(){
+  const code=document.getElementById('jcode').value.trim().toUpperCase();
+  myName=document.getElementById('jname').value.trim()||'Joueur 2';
+  if(code.length!==4){ntf('Code invalide');return;}
+  gameId=code; gameRef=ref(db,'mastermind/'+gameId);
+  const snap=await get(gameRef);
+  if(!snap.exists()){ntf('Partie introuvable');return;}
+  const d=snap.val();
+  if(d.p2){ntf('Partie déjà complète');return;}
+  myColor='p2';
+  await update(gameRef,{p2:myName,status:'ready'});
+  listenGame();
+};
+
+window.copyCode=()=>navigator.clipboard?.writeText(gameId).then(()=>ntf('Copié !'));
+
+function listenGame(){
+  onValue(gameRef,snap=>{
+    if(!snap.exists()) return;
+    const d=snap.val();
+    if(!d.p2) return;
+    if(d.status==='done') return;
+    if(d.status==='ready'&&myColor==='p1'){ startRound(d,1); return; }
+    if(d.state) render(JSON.parse(d.state), d);
+  });
+}
+
+// ══════════════════════════════════
+// DÉMARRER UNE MANCHE
+// Manche impaire → p1 code, p2 devine
+// Manche paire   → p2 code, p1 devine
+// ══════════════════════════════════
+async function startRound(d, roundNum){
+  const coder   = roundNum%2===1 ? 'p1' : 'p2';
+  const guesser = roundNum%2===1 ? 'p2' : 'p1';
+  const prev=d.state?JSON.parse(d.state):null;
+  const scores=prev?.scores||{p1:0,p2:0};
+
+  const state={
+    round: roundNum,
+    totalRounds: d.totalRounds,
+    coder, guesser,
+    phase:'coding',   // coding → guessing → reveal
+    secret: null,     // rempli par le codeur
+    guesses:[],       // [{colors:[],blacks:0,whites:0}]
+    scores,
+    p1name:d.p1, p2name:d.p2,
+  };
+  await update(gameRef,{status:'playing', state:JSON.stringify(state)});
+}
+
+// ══════════════════════════════════
+// RENDU
+// ══════════════════════════════════
+function render(s, d){
+  // Passer en mode jeu
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('game').style.display='flex';
+
+  const me=myColor, op=me==='p1'?'p2':'p1';
+  const isCoder=s.coder===me;
+  const isGuesser=s.guesser===me;
+
+  // Header
+  document.getElementById('my-name').textContent=me==='p1'?s.p1name:s.p2name;
+  document.getElementById('opp-name').textContent=me==='p1'?s.p2name:s.p1name;
+  document.getElementById('my-role').textContent=isCoder?'🔒 Codeur':'🔍 Devineur';
+  document.getElementById('opp-role').textContent=isCoder?'🔍 Devineur':'🔒 Codeur';
+  document.getElementById('round-display').textContent=`${s.round}/${s.totalRounds}`;
+  document.getElementById('score-me').textContent=s.scores[me]||0;
+  document.getElementById('score-opp').textContent=s.scores[op]||0;
+
+  // Phases
+  hide('phase-wait'); hide('phase-code'); hide('phase-guess');
+
+  if(s.phase==='coding'){
+    if(isCoder){
+      // Montrer l'interface de codage
+      show('phase-code');
+      renderCodePicker();
+      document.getElementById('sbar').innerHTML='<b>Choisissez votre code secret</b>';
+    } else {
+      show('phase-wait');
+      document.getElementById('wait-msg').textContent=`${s.coder==='p1'?s.p1name:s.p2name} est en train de choisir son code…`;
+      document.getElementById('sbar').innerHTML='En attente du code secret…';
+    }
+    return;
+  }
+
+  if(s.phase==='guessing'||s.phase==='reveal'){
+    show('phase-guess');
+    renderGrid(s, isGuesser);
+
+    // Contrôles de devin
+    const ctrlEl=document.getElementById('guess-controls');
+    const revealEl=document.getElementById('secret-reveal');
+
+    if(s.phase==='reveal'){
+      // Montrer le code secret
+      ctrlEl.style.display='none';
+      revealEl.classList.remove('hidden');
+      renderSecretReveal(s.secret);
+      document.getElementById('sbar').innerHTML=getRevealStatus(s, me);
+    } else if(isGuesser&&s.guesses.length<MAX_TRIES){
+      ctrlEl.style.display='flex';
+      revealEl.classList.add('hidden');
+      renderGuessPicker();
+      document.getElementById('sbar').innerHTML=`<b>À vous de deviner !</b> Essai ${s.guesses.length+1}/${MAX_TRIES}`;
+    } else if(!isGuesser){
+      ctrlEl.style.display='none';
+      revealEl.classList.add('hidden');
+      document.getElementById('sbar').innerHTML=`${s.guesser==='p1'?s.p1name:s.p2name} devine… (essai ${s.guesses.length+1}/${MAX_TRIES})`;
+    }
+  }
+}
+
+function getRevealStatus(s, me){
+  const won=s.guesses.length>0&&s.guesses[s.guesses.length-1].blacks===CODE_LEN;
+  const isGuesser=s.guesser===me;
+  if(won){
+    return isGuesser?'🏆 <b>Vous avez trouvé le code !</b>':'💀 <b>L\'adversaire a trouvé votre code !</b>';
+  } else {
+    return isGuesser?`😢 <b>Raté ! Vous n'avez pas trouvé en ${MAX_TRIES} essais.</b>`:`✅ <b>Votre code a tenu ! L'adversaire n'a pas trouvé.</b>`;
+  }
+}
+
+// ══════════════════════════════════
+// GRILLE
+// ══════════════════════════════════
+function renderGrid(s, isGuesser){
+  const el=document.getElementById('grid');
+  el.innerHTML='';
+  const totalRows=MAX_TRIES;
+
+  for(let i=totalRows-1;i>=0;i--){
+    const row=document.createElement('div');
+    const guess=s.guesses[i];
+    const isCurrent=isGuesser&&i===s.guesses.length&&s.phase==='guessing';
+    row.className='grid-row'+(isCurrent?' current-row':'');
+
+    // Numéro
+    const num=document.createElement('span');
+    num.className='row-num';
+    num.textContent=i+1;
+    row.appendChild(num);
+
+    // Pions couleur
+    const pegsDiv=document.createElement('div');
+    pegsDiv.className='row-pegs';
+    for(let j=0;j<CODE_LEN;j++){
+      const peg=document.createElement('div');
+      peg.className='peg'+(isCurrent?' active':'');
+      if(guess) peg.style.background=COLORS[guess.colors[j]];
+      else if(isCurrent&&guessSlots[j]!==null) peg.style.background=COLORS[guessSlots[j]];
+      if(isCurrent){
+        peg.onclick=()=>{
+          if(selectedColor===null){ntf('Choisissez une couleur d\'abord');return;}
+          guessSlots[j]=selectedColor;
+          renderGrid(s,true);
+          document.getElementById('btn-submit').disabled=guessSlots.some(v=>v===null);
+        };
+      }
+      pegsDiv.appendChild(peg);
+    }
+    row.appendChild(pegsDiv);
+
+    // Feedback (noirs/blancs)
+    const fbDiv=document.createElement('div');
+    fbDiv.className='feedback';
+    if(guess){
+      const dots=[];
+      for(let b=0;b<guess.blacks;b++) dots.push('black');
+      for(let w=0;w<guess.whites;w++) dots.push('white');
+      while(dots.length<CODE_LEN) dots.push('');
+      dots.forEach(d=>{
+        const dot=document.createElement('div');
+        dot.className='fb-dot'+(d?' '+d:'');
+        fbDiv.appendChild(dot);
+      });
+    } else {
+      for(let k=0;k<CODE_LEN;k++){
+        const dot=document.createElement('div');dot.className='fb-dot';fbDiv.appendChild(dot);
+      }
+    }
+    row.appendChild(fbDiv);
+    el.appendChild(row);
+  }
+}
+
+function renderSecretReveal(secret){
+  const el=document.getElementById('sr-pegs');
+  el.innerHTML='';
+  secret.forEach(c=>{
+    const p=document.createElement('div');
+    p.className='sr-peg';
+    p.style.background=COLORS[c];
+    el.appendChild(p);
+  });
+}
+
+// ══════════════════════════════════
+// PICKERS COULEUR
+// ══════════════════════════════════
+function renderCodePicker(){
+  // Slots
+  const slotsEl=document.getElementById('secret-slots');
+  slotsEl.innerHTML='';
+  secretSlots=Array(CODE_LEN).fill(null);
+  selectedColor=null;
+
+  for(let i=0;i<CODE_LEN;i++){
+    const slot=document.createElement('div');
+    slot.className='secret-slot';
+    slot.id='ss'+i;
+    slot.onclick=()=>{
+      if(selectedColor===null){ntf('Choisissez une couleur');return;}
+      secretSlots[i]=selectedColor;
+      slot.style.background=COLORS[selectedColor];
+      slot.classList.add('filled');
+      document.getElementById('btn-confirm-code').disabled=secretSlots.some(v=>v===null);
+    };
+    slotsEl.appendChild(slot);
+  }
+
+  // Picker
+  const pickerEl=document.getElementById('color-picker-code');
+  pickerEl.innerHTML='';
+  COLORS.forEach((c,i)=>{
+    const btn=document.createElement('div');
+    btn.className='cp-btn';
+    btn.style.background=c;
+    btn.title=COLOR_NAMES[i];
+    btn.onclick=()=>{
+      selectedColor=i;
+      document.querySelectorAll('.cp-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+    pickerEl.appendChild(btn);
+  });
+}
+
+function renderGuessPicker(){
+  const pickerEl=document.getElementById('color-picker-guess');
+  pickerEl.innerHTML='';
+  COLORS.forEach((c,i)=>{
+    const btn=document.createElement('div');
+    btn.className='gp-btn';
+    btn.style.background=c;
+    btn.title=COLOR_NAMES[i];
+    btn.onclick=()=>{
+      selectedColor=i;
+      document.querySelectorAll('.gp-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+    pickerEl.appendChild(btn);
+  });
+}
+
+// ══════════════════════════════════
+// ACTIONS
+// ══════════════════════════════════
+window.confirmCode=async function(){
+  if(secretSlots.some(v=>v===null)) return;
+  const snap=await get(gameRef);
+  const d=snap.val();
+  const s=JSON.parse(d.state);
+  s.secret=secretSlots;
+  s.phase='guessing';
+  guessSlots=Array(CODE_LEN).fill(null);
+  await update(gameRef,{state:JSON.stringify(s)});
+  ntf('Code posé ! L\'adversaire peut commencer à deviner.');
+};
+
+window.clearGuess=function(){
+  guessSlots=Array(CODE_LEN).fill(null);
+  selectedColor=null;
+  document.querySelectorAll('.gp-btn').forEach(b=>b.classList.remove('selected'));
+  // Re-render grille
+  const snap_local=null; // On re-render depuis Firebase
+  get(gameRef).then(snap=>{
+    if(snap.exists()){
+      const d=snap.val();
+      if(d.state) render(JSON.parse(d.state),d);
+    }
+  });
+  document.getElementById('btn-submit').disabled=true;
+};
+
+window.submitGuess=async function(){
+  if(guessSlots.some(v=>v===null)) return;
+  const snap=await get(gameRef);
+  const d=snap.val();
+  const s=JSON.parse(d.state);
+
+  const {blacks,whites}=evaluate(s.secret, guessSlots);
+  s.guesses.push({colors:[...guessSlots], blacks, whites});
+
+  const won=blacks===CODE_LEN;
+  const outOfTries=s.guesses.length>=MAX_TRIES;
+
+  // Calculer score si fin de manche
+  if(won||outOfTries){
+    s.phase='reveal';
+    if(won){
+      // Score = nb d'essais restants (moins d'essais = meilleur score)
+      const triesUsed=s.guesses.length;
+      const points=MAX_TRIES-triesUsed+1; // 10 pts si trouvé au 1er, 1 pt si trouvé au 10e
+      s.scores[s.guesser]=(s.scores[s.guesser]||0)+points;
+    }
+    // Si dernière manche → fin de partie
+    if(s.round>=s.totalRounds){
+      await update(gameRef,{state:JSON.stringify(s), status:'playing'});
+      setTimeout(()=>endGame(s),1200);
+    } else {
+      await update(gameRef,{state:JSON.stringify(s)});
+      // Manche suivante après 3s
+      setTimeout(async()=>{
+        const snap2=await get(gameRef);
+        const d2=snap2.val();
+        await startRound(d2, s.round+1);
+      }, 3000);
+    }
+  } else {
+    await update(gameRef,{state:JSON.stringify(s)});
+  }
+
+  guessSlots=Array(CODE_LEN).fill(null);
+  selectedColor=null;
+  document.getElementById('btn-submit').disabled=true;
+};
+
+// ══════════════════════════════════
+// ÉVALUATION
+// ══════════════════════════════════
+function evaluate(secret, guess){
+  let blacks=0, whites=0;
+  const sLeft=[], gLeft=[];
+  for(let i=0;i<CODE_LEN;i++){
+    if(secret[i]===guess[i]) blacks++;
+    else { sLeft.push(secret[i]); gLeft.push(guess[i]); }
+  }
+  gLeft.forEach(g=>{
+    const idx=sLeft.indexOf(g);
+    if(idx>=0){ whites++; sLeft.splice(idx,1); }
+  });
+  return {blacks,whites};
+}
+
+// ══════════════════════════════════
+// FIN DE PARTIE
+// ══════════════════════════════════
+async function endGame(s){
+  const me=myColor, op=me==='p1'?'p2':'p1';
+  const myScore=s.scores[me]||0, oppScore=s.scores[op]||0;
+  const myN=me==='p1'?s.p1name:s.p2name;
+  const opN=me==='p1'?s.p2name:s.p1name;
+
+  let title='', msg='', trophy='🏆';
+  if(myScore>oppScore){ title='Victoire !'; msg=`Vous avez mieux deviné que votre adversaire !`; }
+  else if(myScore<oppScore){ title='Défaite'; msg=`${opN} a été plus perspicace cette fois.`; trophy='💀'; }
+  else { title='Égalité !'; msg='Même score — vous êtes aussi forts l\'un que l\'autre !'; trophy='🤝'; }
+
+  document.getElementById('end-trophy').textContent=trophy;
+  document.getElementById('end-title').textContent=title;
+  document.getElementById('end-msg').textContent=msg;
+  document.getElementById('es1n').textContent=myN;
+  document.getElementById('es1v').textContent=myScore;
+  document.getElementById('es2n').textContent=opN;
+  document.getElementById('es2v').textContent=oppScore;
+  document.getElementById('end-modal').classList.add('show');
+  await update(gameRef,{status:'done'});
+}
+
+// ══════════════════════════════════
+// HELPERS
+// ══════════════════════════════════
+function show(id){document.getElementById(id).style.display='flex';}
+function hide(id){document.getElementById(id).style.display='none';}
+
+let nt=null;
+window.ntf=function(msg){
+  const el=document.getElementById('notif');
+  el.textContent=msg;el.classList.add('show');
+  if(nt) clearTimeout(nt);
+  nt=setTimeout(()=>el.classList.remove('show'),2600);
+};
+</script>
+</body>
+</html>
